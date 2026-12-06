@@ -18,8 +18,6 @@ button:hover{background:#2ea043}
 #board ol{margin:4px 0 0;padding-left:22px}
 #board li span{float:right;margin-left:12px;opacity:.8}
 #board .me{color:#7ee787;font-weight:bold}
-#boost{position:fixed;left:18px;bottom:18px;width:88px;height:88px;padding:0;border-radius:50%;font-size:16px;font-weight:bold;background:rgba(35,134,54,.55);border:2px solid rgba(126,231,135,.8);touch-action:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
-#boost.on{background:rgba(46,160,67,.9)}
 body.touch #hud{bottom:auto;top:12px;font-size:15px}
 @media(max-width:600px){#board{font-size:12px;min-width:120px;padding:6px 10px;top:8px;right:8px}#board ol{padding-left:18px}}
 .hidden{display:none!important}
@@ -35,9 +33,7 @@ body.touch #hud{bottom:auto;top:12px;font-size:15px}
   <input id="name" maxlength="14" placeholder="Your nickname" autofocus>
   <button id="play">Play</button>
   <p id="help" style="font-size:14px;opacity:.6">Mouse to steer &middot; Hold mouse button or Space to boost (costs length)</p>
-</div>
-<button id="boost" class="hidden">BOOST</button>
-<script>
+</div><script>
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 let W, H;
 function resize() { W = cv.width = innerWidth; H = cv.height = innerHeight; }
@@ -309,15 +305,10 @@ function updateBoard() {
 
 const menu = document.getElementById('menu'), msg = document.getElementById('msg'), nameIn = document.getElementById('name');
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
-const boostBtn = document.getElementById('boost'); let btnBoost = false;
 if (isTouch) {
   document.body.classList.add('touch');
-  document.getElementById('help').textContent = 'Drag your finger to steer · Double-tap and hold (or hold BOOST) to speed up (costs length)';
+  document.getElementById('help').textContent = 'Drag your finger to steer · Double-tap and hold to speed up (costs length)';
 }
-function setBtnBoost(on, e) { btnBoost = on; boostBtn.classList.toggle('on', on); if (e) e.preventDefault(); }
-boostBtn.addEventListener('pointerdown', e => { try { boostBtn.setPointerCapture(e.pointerId); } catch (_) {} setBtnBoost(true, e); });
-for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) boostBtn.addEventListener(ev, e => setBtnBoost(false, e));
-boostBtn.addEventListener('contextmenu', e => e.preventDefault());
 // smaller screens see more of the arena
 const viewScale = () => Math.max(0.6, Math.min(1, Math.min(W, H) / 800));
 function startGame() {
@@ -325,18 +316,16 @@ function startGame() {
   snakes.push(player); running = true;
   const h = player.segs[0]; cam.x = h.x; cam.y = h.y;
   mouse.x = W / 2 + Math.cos(player.angle) * 100; mouse.y = H / 2 + Math.sin(player.angle) * 100;
-  nameIn.blur(); setBtnBoost(false);
+  nameIn.blur();
   menu.classList.add('hidden');
   document.getElementById('hud').classList.remove('hidden');
-  document.getElementById('board').classList.remove('hidden');
-  if (isTouch) boostBtn.classList.remove('hidden');
-}
+  document.getElementById('board').classList.remove('hidden');}
 function gameOver() {
   msg.textContent = `You crashed! Final length: ${Math.floor(player.score)}`;
   document.getElementById('play').textContent = 'Play again';
   menu.classList.remove('hidden');
   document.getElementById('hud').classList.add('hidden');
-  boostBtn.classList.add('hidden'); setBtnBoost(false); tapBoost = false; tapBoostId = null;
+  tapBoost = false; tapBoostId = null;
 }
 document.getElementById('play').onclick = startGame;
 nameIn.addEventListener('keydown', e => { if (e.key === 'Enter') startGame(); });
@@ -346,7 +335,7 @@ cv.addEventListener('mousedown', () => boostHeld = true);
 addEventListener('mouseup', () => boostHeld = false);
 addEventListener('keydown', e => { if (e.code === 'Space' && running) { boostHeld = true; e.preventDefault(); } });
 addEventListener('keyup', e => { if (e.code === 'Space') boostHeld = false; });
-// touch: steer toward the finger on the canvas; a second finger also boosts;
+// touch: steer toward the finger on the canvas;
 // double-tap and keep the finger down to boost until it lifts
 let lastTapT = 0, tapBoost = false, tapBoostId = null;
 function touchSteer(e) {
@@ -361,7 +350,6 @@ function touchSteer(e) {
   }
   const t = e.targetTouches[0];
   if (t) { mouse.x = t.clientX; mouse.y = t.clientY; }
-  boostHeld = e.targetTouches.length > 1;
   e.preventDefault();
 }
 cv.addEventListener('touchstart', touchSteer, { passive: false });
@@ -379,7 +367,7 @@ function loop(t) {
     const h = player.segs[0];
     const sx = (h.x - cam.x) * cam.zoom + W / 2, sy = (h.y - cam.y) * cam.zoom + H / 2;
     if (Math.hypot(mouse.x - sx, mouse.y - sy) > 5) player.target = Math.atan2(mouse.y - sy, mouse.x - sx);
-    player.boost = boostHeld || btnBoost || tapBoost;
+    player.boost = boostHeld || tapBoost;
   }
   for (const s of snakes) if (s.bot && !s.dead) s.think(dt);
   for (const s of snakes) if (!s.dead) s.update(dt);
