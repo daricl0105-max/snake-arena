@@ -312,7 +312,7 @@ const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in win
 const boostBtn = document.getElementById('boost'); let btnBoost = false;
 if (isTouch) {
   document.body.classList.add('touch');
-  document.getElementById('help').textContent = 'Drag your finger to steer · Hold BOOST to speed up (costs length)';
+  document.getElementById('help').textContent = 'Drag your finger to steer · Double-tap and hold (or hold BOOST) to speed up (costs length)';
 }
 function setBtnBoost(on, e) { btnBoost = on; boostBtn.classList.toggle('on', on); if (e) e.preventDefault(); }
 boostBtn.addEventListener('pointerdown', e => { try { boostBtn.setPointerCapture(e.pointerId); } catch (_) {} setBtnBoost(true, e); });
@@ -336,7 +336,7 @@ function gameOver() {
   document.getElementById('play').textContent = 'Play again';
   menu.classList.remove('hidden');
   document.getElementById('hud').classList.add('hidden');
-  boostBtn.classList.add('hidden'); setBtnBoost(false);
+  boostBtn.classList.add('hidden'); setBtnBoost(false); tapBoost = false; tapBoostId = null;
 }
 document.getElementById('play').onclick = startGame;
 nameIn.addEventListener('keydown', e => { if (e.key === 'Enter') startGame(); });
@@ -346,8 +346,19 @@ cv.addEventListener('mousedown', () => boostHeld = true);
 addEventListener('mouseup', () => boostHeld = false);
 addEventListener('keydown', e => { if (e.code === 'Space' && running) { boostHeld = true; e.preventDefault(); } });
 addEventListener('keyup', e => { if (e.code === 'Space') boostHeld = false; });
-// touch: steer toward the finger on the canvas; a second finger on the canvas also boosts
+// touch: steer toward the finger on the canvas; a second finger also boosts;
+// double-tap and keep the finger down to boost until it lifts
+let lastTapT = 0, tapBoost = false, tapBoostId = null;
 function touchSteer(e) {
+  if (e.type === 'touchstart') {
+    const now = performance.now();
+    for (const ct of e.changedTouches) {
+      if (now - lastTapT < 300) { tapBoost = true; tapBoostId = ct.identifier; lastTapT = 0; }
+      else lastTapT = now;
+    }
+  } else if (e.type === 'touchend' || e.type === 'touchcancel') {
+    for (const ct of e.changedTouches) if (ct.identifier === tapBoostId) { tapBoost = false; tapBoostId = null; }
+  }
   const t = e.targetTouches[0];
   if (t) { mouse.x = t.clientX; mouse.y = t.clientY; }
   boostHeld = e.targetTouches.length > 1;
@@ -368,7 +379,7 @@ function loop(t) {
     const h = player.segs[0];
     const sx = (h.x - cam.x) * cam.zoom + W / 2, sy = (h.y - cam.y) * cam.zoom + H / 2;
     if (Math.hypot(mouse.x - sx, mouse.y - sy) > 5) player.target = Math.atan2(mouse.y - sy, mouse.x - sx);
-    player.boost = boostHeld || btnBoost;
+    player.boost = boostHeld || btnBoost || tapBoost;
   }
   for (const s of snakes) if (s.bot && !s.dead) s.think(dt);
   for (const s of snakes) if (!s.dead) s.update(dt);
